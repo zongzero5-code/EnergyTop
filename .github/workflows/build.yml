@@ -15,6 +15,7 @@ jobs:
       - name: Clean old files and Build Debug APK
         run: |
           rm -rf app/src/main/java/com/energytop/app/data app/src/main/java/com/energytop/app/ui app/src/main/java/com/energytop/app/AppContainer.kt
+          printf "package com.energytop.app\nimport android.app.Application\nclass EnergyApp : Application()\n" > app/src/main/java/com/energytop/app/EnergyApp.kt
           gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
