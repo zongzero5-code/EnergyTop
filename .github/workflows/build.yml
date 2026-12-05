@@ -12,8 +12,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Clean old files and Build Debug APK
+        run: |
+          rm -rf app/src/main/java/com/energytop/app/data app/src/main/java/com/energytop/app/ui app/src/main/java/com/energytop/app/AppContainer.kt
+          gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: EnergyTop-APK
