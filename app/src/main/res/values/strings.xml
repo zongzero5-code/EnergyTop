@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EnergyTop</string>
+    <string name="widget_name">EnergyTop</string>
+    <string name="widget_desc">Скільки енергетиків ти випив сьогодні, цього місяця і за весь час</string>
+</resources>
