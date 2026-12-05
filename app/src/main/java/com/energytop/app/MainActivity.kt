@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,15 +33,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,9 +54,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFF0B0D12)
+                    color = Color(0xFF090B10)
                 ) {
-                    EnergyTopFullScreen()
+                    EnergyTopV2App()
                 }
             }
         }
@@ -73,23 +77,99 @@ enum class CanRarity(
     SECRET("SECRET", Color(0xFF00FF94), Color(0xAA00FF94), 500)
 }
 
+enum class DrinkCategory(val label: String) {
+    ALL("Усі напої"),
+    ENERGY("⚡ Енергетики"),
+    SODA("🥤 Газовані (Кола/Фанта)")
+}
+
+data class VibeTrack(
+    val title: String,
+    val artist: String,
+    val query: String
+)
+
 data class EnergyCatalogItem(
     val id: String = "",
     val name: String = "",
     val brand: String = "",
     val volumeLiters: Float = 0.5f,
     val caffeineMg: Int = 160,
-    val defaultPrice: Double = 50.0,
+    val defaultPrice: Double = 48.0,
     val imageUrl: String? = null,
     val rarity: String = "COMMON",
-    val vibeTrackTitle: String = "Night Drive",
-    val vibeArtist: String = "Energy Mix",
-    val spotifySearchQuery: String = "Phonk Night Drive"
+    val category: String = "ENERGY",
+    val vibeTrackTitle: String = "",
+    val vibeArtist: String = "",
+    val spotifySearchQuery: String = ""
 ) {
     fun parsedRarity(): CanRarity = try {
         CanRarity.valueOf(rarity.uppercase())
     } catch (e: Exception) {
         CanRarity.COMMON
+    }
+
+    fun isSoda(): Boolean {
+        val low = "$name $brand $category".lowercase()
+        return category.uppercase() == "SODA" ||
+            listOf("cola", "кола", "pepsi", "пепсі", "fanta", "фанта", "sprite", "спрайт", "schweppes", "dr pepper").any { low.contains(it) }
+    }
+
+    // Унікальний трек для кожної банки залежно від її рідкості та хешу ID
+    fun resolvedTrack(): VibeTrack {
+        if (vibeTrackTitle.isNotBlank() && vibeTrackTitle != "Night Drive") {
+            return VibeTrack(vibeTrackTitle, vibeArtist.ifBlank { "Energy Vibe" }, spotifySearchQuery.ifBlank { "$vibeTrackTitle $vibeArtist" })
+        }
+        val pool = when (parsedRarity()) {
+            CanRarity.COMMON -> listOf(
+                VibeTrack("After Dark", "Mr.Kitty", "Mr Kitty After Dark"),
+                VibeTrack("Sweater Weather", "The Neighbourhood", "Sweater Weather The Neighbourhood"),
+                VibeTrack("Do I Wanna Know?", "Arctic Monkeys", "Arctic Monkeys Do I Wanna Know"),
+                VibeTrack("Starboy", "The Weeknd", "The Weeknd Starboy"),
+                VibeTrack("Blinding Lights", "The Weeknd", "The Weeknd Blinding Lights"),
+                VibeTrack("505", "Arctic Monkeys", "Arctic Monkeys 505")
+            )
+            CanRarity.RARE -> listOf(
+                VibeTrack("METAMORPHOSIS", "INTERWORLD", "INTERWORLD METAMORPHOSIS"),
+                VibeTrack("RAPTURE", "INTERWORLD", "INTERWORLD RAPTURE"),
+                VibeTrack("Midnight City", "M83", "M83 Midnight City"),
+                VibeTrack("Resonance", "HOME", "HOME Resonance"),
+                VibeTrack("GHOST!", "phonk.me", "phonk.me GHOST!"),
+                VibeTrack("Murder In My Mind", "Kordhell", "Kordhell Murder In My Mind")
+            )
+            CanRarity.EPIC -> listOf(
+                VibeTrack("Касета", "SadSvit", "SadSvit Касета"),
+                VibeTrack("Силуети", "SadSvit & Структура Щастя", "SadSvit Силуети"),
+                VibeTrack("Небо", "SadSvit", "SadSvit Небо"),
+                VibeTrack("Close Eyes", "DVRST", "DVRST Close Eyes"),
+                VibeTrack("RAVE", "Dxrk ダーク", "Dxrk RAVE"),
+                VibeTrack("Memory Reboot", "VØJ & Narvent", "VOJ Narvent Memory Reboot")
+            )
+            CanRarity.LEGENDARY -> listOf(
+                VibeTrack("SHADOW", "ONIMXRU & SMITHMANE", "ONIMXRU SHADOW"),
+                VibeTrack("Override", "KSLV Noh", "KSLV Noh Override"),
+                VibeTrack("Disaster", "KSLV Noh", "KSLV Noh Disaster"),
+                VibeTrack("Vendetta!", "MUPP & Sadfriendd", "MUPP Vendetta"),
+                VibeTrack("NEON BLADE", "MoonDeity", "MoonDeity NEON BLADE"),
+                VibeTrack("WAKE UP!", "MoonDeity", "MoonDeity WAKE UP!")
+            )
+            CanRarity.MYTHIC -> listOf(
+                VibeTrack("Той день (Dark Phonk)", "Ukrainian Phonk", "Ukrainian Phonk"),
+                VibeTrack("Світло", "Джозерс", "Джозерс Світло"),
+                VibeTrack("KRUSH FUNK", "SXMPRA", "SXMPRA KRUSH FUNK"),
+                VibeTrack("COWBELL WARRIOR!", "SXMPRA", "SXMPRA COWBELL WARRIOR"),
+                VibeTrack("DARKNESS", "GRAVECHILL", "GRAVECHILL DARKNESS")
+            )
+            CanRarity.SECRET -> listOf(
+                VibeTrack("Секретний трек: Зона 51", "STALKER Ambient", "STALKER Clear Sky Radio"),
+                VibeTrack("Dirge for the Planet", "Firelake (S.T.A.L.K.E.R.)", "Firelake Dirge for the Planet"),
+                VibeTrack("Героям (Secret Edition)", "ТНМК / Фонк", "Ukrainian Underground Phonk"),
+                VibeTrack("Lost Signal 04:20", "Nightcore / Breakcore", "Sewerslvt Pretty Cvnt"),
+                VibeTrack("Cyberpunk: Edgerunners", "I Really Want to Stay at Your House", "I Really Want to Stay at Your House")
+            )
+        }
+        val idx = abs((id + name).hashCode()) % pool.size
+        return pool[idx]
     }
 }
 
@@ -102,102 +182,223 @@ data class Achievement(
     val unlocked: Boolean get() = current >= target
 }
 
-object AppStrings {
-    fun get(lang: String, key: String): String {
-        val uk = mapOf(
-            "search" to "Пошук серед банок...",
-            "all" to "Усі",
-            "weight" to "Вага",
-            "limit" to "Ліміт кофеїну",
-            "today" to "Сьогодні випито",
-            "delete" to "Скинути прогрес",
-            "privacy" to "Privacy Policy"
-        )
-        val en = mapOf(
-            "search" to "Search cans...",
-            "all" to "All",
-            "weight" to "Weight",
-            "limit" to "Caffeine Limit",
-            "today" to "Today",
-            "delete" to "Reset Data",
-            "privacy" to "Privacy Policy"
-        )
-        val pl = mapOf(
-            "search" to "Szukaj puszek...",
-            "all" to "Wszystkie",
-            "weight" to "Waga",
-            "limit" to "Limit kofeiny",
-            "today" to "Dzisiaj",
-            "delete" to "Resetuj dane",
-            "privacy" to "Polityka prywatności"
-        )
-        val de = mapOf(
-            "search" to "Dosen suchen...",
-            "all" to "Alle",
-            "weight" to "Gewicht",
-            "limit" to "Koffeinlimit",
-            "today" to "Heute",
-            "delete" to "Daten zurücksetzen",
-            "privacy" to "Datenschutz"
-        )
-        val ru = mapOf(
-            "search" to "Поиск среди банок...",
-            "all" to "Все",
-            "weight" to "Вес",
-            "limit" to "Лимит кофеина",
-            "today" to "Сегодня выпито",
-            "delete" to "Сбросить прогресс",
-            "privacy" to "Политика конфиденциальности"
-        )
-        val map = when (lang) {
-            "EN" -> en
-            "PL" -> pl
-            "DE" -> de
-            "RU" -> ru
-            else -> uk
-        }
-        return map[key] ?: key
-    }
-}
-
-suspend fun loadCansFromAssets(context: Context): List<EnergyCatalogItem> = withContext(Dispatchers.IO) {
-    try {
-        val json = context.assets.open("cans_database.json").bufferedReader().use { it.readText() }
-        val type = object : TypeToken<List<EnergyCatalogItem>>() {}.type
-        Gson().fromJson<List<EnergyCatalogItem>>(json, type)?.takeIf { it.isNotEmpty() } ?: defaultFallbackCans()
-    } catch (e: Exception) {
-        defaultFallbackCans()
-    }
-}
-
-fun defaultFallbackCans() = listOf(
+// Кураторський ТОП напоїв (Non Stop, Monster, Red Bull, Coca-Cola, Pepsi, Fanta, Sprite)
+fun getFeaturedDrinks(): List<EnergyCatalogItem> = listOf(
     EnergyCatalogItem(
-        id = "monster_ultra_white",
+        id = "nonstop_stalker_secret",
+        name = "Non Stop S.T.A.L.K.E.R. Limited",
+        brand = "Non Stop",
+        volumeLiters = 0.5f,
+        caffeineMg = 160,
+        defaultPrice = 49.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/482/009/789/3650/front_uk.3.400.jpg",
+        rarity = "SECRET",
+        category = "ENERGY",
+        vibeTrackTitle = "Dirge for the Planet",
+        vibeArtist = "Firelake (S.T.A.L.K.E.R.)",
+        spotifySearchQuery = "Firelake Dirge for the Planet"
+    ),
+    EnergyCatalogItem(
+        id = "nonstop_original_500",
+        name = "Non Stop Original 0.5л",
+        brand = "Non Stop",
+        volumeLiters = 0.5f,
+        caffeineMg = 160,
+        defaultPrice = 43.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/482/009/789/0413/front_uk.4.400.jpg",
+        rarity = "RARE",
+        category = "ENERGY",
+        vibeTrackTitle = "Касета",
+        vibeArtist = "SadSvit",
+        spotifySearchQuery = "SadSvit Касета"
+    ),
+    EnergyCatalogItem(
+        id = "nonstop_jungle_500",
+        name = "Non Stop Jungle 0.5л",
+        brand = "Non Stop",
+        volumeLiters = 0.5f,
+        caffeineMg = 160,
+        defaultPrice = 43.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/482/009/789/1137/front_uk.3.400.jpg",
+        rarity = "EPIC",
+        category = "ENERGY",
+        vibeTrackTitle = "Close Eyes",
+        vibeArtist = "DVRST",
+        spotifySearchQuery = "DVRST Close Eyes"
+    ),
+    EnergyCatalogItem(
+        id = "monster_ultra_white_500",
         name = "Monster Energy Ultra White",
         brand = "Monster",
         volumeLiters = 0.5f,
         caffeineMg = 150,
         defaultPrice = 62.0,
         imageUrl = "https://images.openfoodfacts.org/images/products/506/033/750/0401/front_en.43.400.jpg",
-        rarity = "EPIC",
-        vibeTrackTitle = "Type in London",
-        vibeArtist = "SadSvit / Post-Punk",
-        spotifySearchQuery = "Type in London"
+        rarity = "LEGENDARY",
+        category = "ENERGY",
+        vibeTrackTitle = "Memory Reboot",
+        vibeArtist = "VØJ & Narvent",
+        spotifySearchQuery = "VOJ Narvent Memory Reboot"
     ),
     EnergyCatalogItem(
-        id = "red_bull_classic",
-        name = "Red Bull Energy Drink",
+        id = "monster_mango_loco_500",
+        name = "Monster Juiced Mango Loco",
+        brand = "Monster",
+        volumeLiters = 0.5f,
+        caffeineMg = 160,
+        defaultPrice = 62.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/506/051/788/3621/front_en.52.400.jpg",
+        rarity = "MYTHIC",
+        category = "ENERGY",
+        vibeTrackTitle = "NEON BLADE",
+        vibeArtist = "MoonDeity",
+        spotifySearchQuery = "MoonDeity NEON BLADE"
+    ),
+    EnergyCatalogItem(
+        id = "red_bull_250",
+        name = "Red Bull Energy Drink 0.25л",
         brand = "Red Bull",
         volumeLiters = 0.25f,
         caffeineMg = 80,
         defaultPrice = 54.0,
         imageUrl = "https://images.openfoodfacts.org/images/products/900/249/010/0070/front_en.189.400.jpg",
         rarity = "RARE",
-        vibeTrackTitle = "Dynasty",
-        vibeArtist = "MIIA",
-        spotifySearchQuery = "MIIA Dynasty"
+        category = "ENERGY",
+        vibeTrackTitle = "Midnight City",
+        vibeArtist = "M83",
+        spotifySearchQuery = "M83 Midnight City"
+    ),
+    EnergyCatalogItem(
+        id = "burn_original_500",
+        name = "Burn Original 0.5л",
+        brand = "Burn",
+        volumeLiters = 0.5f,
+        caffeineMg = 160,
+        defaultPrice = 52.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/544/900/013/3328/front_en.45.400.jpg",
+        rarity = "EPIC",
+        category = "ENERGY",
+        vibeTrackTitle = "Murder In My Mind",
+        vibeArtist = "Kordhell",
+        spotifySearchQuery = "Kordhell Murder In My Mind"
+    ),
+    EnergyCatalogItem(
+        id = "pit_bull_500",
+        name = "Pit Bull Energy 0.5л",
+        brand = "Pit Bull",
+        volumeLiters = 0.5f,
+        caffeineMg = 160,
+        defaultPrice = 36.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/482/009/789/0499/front_uk.3.400.jpg",
+        rarity = "COMMON",
+        category = "ENERGY",
+        vibeTrackTitle = "METAMORPHOSIS",
+        vibeArtist = "INTERWORLD",
+        spotifySearchQuery = "INTERWORLD METAMORPHOSIS"
+    ),
+    EnergyCatalogItem(
+        id = "coca_cola_classic_330",
+        name = "Coca-Cola Classic 0.33л",
+        brand = "Coca-Cola",
+        volumeLiters = 0.33f,
+        caffeineMg = 32,
+        defaultPrice = 28.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/544/900/000/0996/front_en.285.400.jpg",
+        rarity = "COMMON",
+        category = "SODA",
+        vibeTrackTitle = "Starboy",
+        vibeArtist = "The Weeknd",
+        spotifySearchQuery = "The Weeknd Starboy"
+    ),
+    EnergyCatalogItem(
+        id = "coca_cola_zero_500",
+        name = "Coca-Cola Zero Sugar 0.5л",
+        brand = "Coca-Cola",
+        volumeLiters = 0.5f,
+        caffeineMg = 48,
+        defaultPrice = 34.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/544/900/013/1805/front_en.189.400.jpg",
+        rarity = "RARE",
+        category = "SODA",
+        vibeTrackTitle = "After Dark",
+        vibeArtist = "Mr.Kitty",
+        spotifySearchQuery = "Mr Kitty After Dark"
+    ),
+    EnergyCatalogItem(
+        id = "pepsi_cola_330",
+        name = "Pepsi Cola 0.33л",
+        brand = "Pepsi",
+        volumeLiters = 0.33f,
+        caffeineMg = 36,
+        defaultPrice = 27.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/406/080/010/5240/front_en.65.400.jpg",
+        rarity = "COMMON",
+        category = "SODA",
+        vibeTrackTitle = "Blinding Lights",
+        vibeArtist = "The Weeknd",
+        spotifySearchQuery = "The Weeknd Blinding Lights"
+    ),
+    EnergyCatalogItem(
+        id = "fanta_orange_330",
+        name = "Fanta Orange 0.33л",
+        brand = "Fanta",
+        volumeLiters = 0.33f,
+        caffeineMg = 0,
+        defaultPrice = 28.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/544/900/001/1527/front_en.143.400.jpg",
+        rarity = "COMMON",
+        category = "SODA",
+        vibeTrackTitle = "Sweater Weather",
+        vibeArtist = "The Neighbourhood",
+        spotifySearchQuery = "Sweater Weather"
+    ),
+    EnergyCatalogItem(
+        id = "sprite_330",
+        name = "Sprite Lemon-Lime 0.33л",
+        brand = "Sprite",
+        volumeLiters = 0.33f,
+        caffeineMg = 0,
+        defaultPrice = 28.0,
+        imageUrl = "https://images.openfoodfacts.org/images/products/544/900/001/4535/front_en.112.400.jpg",
+        rarity = "COMMON",
+        category = "SODA",
+        vibeTrackTitle = "Resonance",
+        vibeArtist = "HOME",
+        spotifySearchQuery = "HOME Resonance"
     )
 )
+
+suspend fun loadDeduplicatedCans(context: Context): List<EnergyCatalogItem> = withContext(Dispatchers.IO) {
+    val featured = getFeaturedDrinks()
+    val rawList: List<EnergyCatalogItem> = try {
+        val json = context.assets.open("cans_database.json").bufferedReader().use { it.readText() }
+        val type = object : TypeToken<List<EnergyCatalogItem>>() {}.type
+        Gson().fromJson<List<EnergyCatalogItem>>(json, type) ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    // Жорстка дедуплікація по нормалізованій назві та URL фото, щоб не було однакових повторок
+    val seenNames = HashSet<String>()
+    val seenImages = HashSet<String>()
+    val result = mutableListOf<EnergyCatalogItem>()
+
+    for (item in featured + rawList) {
+        val cleanName = item.name.trim()
+        if (cleanName.length < 3) continue
+        val normKey = cleanName.lowercase().replace(Regex("[^a-zа-яіїє0-9]"), "")
+        if (normKey.isBlank() || normKey in seenNames) continue
+
+        val img = item.imageUrl?.trim().orEmpty()
+        if (img.isBlank() || !img.startsWith("http")) continue
+        if (img in seenImages) continue
+
+        seenNames.add(normKey)
+        seenImages.add(img)
+        result.add(item)
+    }
+    result
+}
 
 fun openSpotifyTrack(context: Context, query: String) {
     val encoded = Uri.encode(query)
@@ -217,25 +418,50 @@ fun openSpotifyTrack(context: Context, query: String) {
 }
 
 @Composable
-fun EnergyTopFullScreen() {
+fun EnergyTopV2App() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("energytop_pro_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("energytop_v2_prefs", Context.MODE_PRIVATE) }
 
     var allCans by remember { mutableStateOf<List<EnergyCatalogItem>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(DrinkCategory.ALL) }
     var selectedRarity by remember { mutableStateOf<CanRarity?>(null) }
-    var selectedLang by remember { mutableStateOf(prefs.getString("lang", "UK") ?: "UK") }
+
     var userWeight by remember { mutableFloatStateOf(prefs.getFloat("weight", 70f)) }
     var totalCans by remember { mutableIntStateOf(prefs.getInt("totalCans", 0)) }
+    var totalSpent by remember { mutableFloatStateOf(prefs.getFloat("totalSpent", 0f)) }
     var todayCaffeine by remember { mutableIntStateOf(prefs.getInt("todayCaffeine", 0)) }
     var nightCans by remember { mutableIntStateOf(prefs.getInt("nightCans", 0)) }
     var unlockedIds by remember {
         mutableStateOf(prefs.getStringSet("unlockedIds", emptySet()) ?: emptySet())
     }
+
+    var showTutorial by remember { mutableStateOf(!prefs.getBoolean("tutorialDone", false)) }
+    var tutorialStep by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var selectedCanForModal by remember { mutableStateOf<EnergyCatalogItem?>(null) }
+    var toastMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        allCans = loadCansFromAssets(context)
+        allCans = loadDeduplicatedCans(context)
+    }
+
+    fun drinkCan(can: EnergyCatalogItem) {
+        totalCans += 1
+        todayCaffeine += can.caffeineMg
+        totalSpent += can.defaultPrice.toFloat()
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        if (hour in 0..5) nightCans += 1
+        val updatedSet = unlockedIds + can.id
+        unlockedIds = updatedSet
+        prefs.edit()
+            .putInt("totalCans", totalCans)
+            .putInt("todayCaffeine", todayCaffeine)
+            .putFloat("totalSpent", totalSpent)
+            .putInt("nightCans", nightCans)
+            .putStringSet("unlockedIds", updatedSet)
+            .apply()
+        toastMessage = "✅ +1 ${can.name} (+${can.caffeineMg} мг)"
     }
 
     val dailyRank = when {
@@ -248,215 +474,387 @@ fun EnergyTopFullScreen() {
 
     val achievements = remember(totalCans, nightCans, unlockedIds.size, allCans) {
         listOf(
-            Achievement("⚡", "Перший заряд", totalCans, 1),
-            Achievement("🦉", "Нічний кодер", nightCans, 3),
+            Achievement("⚡", "Перший ковток", totalCans, 1),
+            Achievement("🦉", "Нічний режим", nightCans, 3),
             Achievement("🃏", "Колекціонер", unlockedIds.size, 10),
             Achievement(
                 "💎",
-                "Міфічний улов",
+                "Секретний улов",
                 allCans.count { it.id in unlockedIds && (it.parsedRarity() == CanRarity.MYTHIC || it.parsedRarity() == CanRarity.SECRET) },
                 1
             )
         )
     }
 
-    val filteredCans = remember(allCans, searchQuery, selectedRarity) {
+    val filteredCans = remember(allCans, searchQuery, selectedCategory, selectedRarity) {
         allCans.filter { item ->
+            val catMatch = when (selectedCategory) {
+                DrinkCategory.ALL -> true
+                DrinkCategory.ENERGY -> !item.isSoda()
+                DrinkCategory.SODA -> item.isSoda()
+            }
             val qMatch = searchQuery.isBlank() ||
                 item.name.contains(searchQuery, ignoreCase = true) ||
                 item.brand.contains(searchQuery, ignoreCase = true)
             val rMatch = selectedRarity == null || item.parsedRarity() == selectedRarity
-            qMatch && rMatch
-        }.take(150)
+            catMatch && qMatch && rMatch
+        }.take(200)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (hasFreePro) Color(0xFFFFB703).copy(alpha = 0.16f) else Color(0xFF161922))
-                .border(1.dp, if (hasFreePro) Color(0xFFFFB703) else Color(0xFF262A36), RoundedCornerShape(16.dp))
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (hasFreePro) "👑 ТОП-$dailyRank ДНЯ • FREE PRO ACTIVE" else "🏆 Місце #$dailyRank (Випий 3 банки для ТОП-3 PRO)",
-                    color = if (hasFreePro) Color(0xFFFFD166) else Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp
-                )
-                val maxLimit = (userWeight * 5.7f).toInt()
-                Text(
-                    text = "${AppStrings.get(selectedLang, "today")}: $todayCaffeine / $maxLimit мг • Банок: $totalCans",
-                    color = Color.LightGray,
-                    fontSize = 11.sp
-                )
-            }
-            FilledTonalButton(onClick = { showSettings = !showSettings }) {
-                Text("⚙️ $selectedLang")
-            }
-        }
-
-        if (showSettings) {
-            Card(
+            // Верхня панель статистики + кнопки Туторіалу та Налаштувань
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF161922))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (hasFreePro) Color(0xFFFFB703).copy(alpha = 0.16f) else Color(0xFF141720))
+                    .border(1.dp, if (hasFreePro) Color(0xFFFFB703) else Color(0xFF252A38), RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("UK", "EN", "PL", "DE", "RU").forEach { lang ->
-                            FilterChip(
-                                selected = selectedLang == lang,
-                                onClick = {
-                                    selectedLang = lang
-                                    prefs.edit().putString("lang", lang).apply()
-                                },
-                                label = { Text(lang) }
-                            )
-                        }
-                    }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${AppStrings.get(selectedLang, "weight")}: ${userWeight.toInt()} кг • ${AppStrings.get(selectedLang, "limit")}: ${(userWeight * 5.7f).toInt()} мг",
-                        color = Color.White,
-                        fontSize = 12.sp
+                        text = if (hasFreePro) "👑 ТОП-$dailyRank ДНЯ • PRO АКТИВНИЙ" else "⚡ EnergyTop • Випито: $totalCans шт.",
+                        color = if (hasFreePro) Color(0xFFFFD166) else Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp
                     )
-                    Slider(
-                        value = userWeight,
-                        onValueChange = {
-                            userWeight = it
-                            prefs.edit().putFloat("weight", it).apply()
+                    val maxLimit = (userWeight * 5.7f).toInt()
+                    Text(
+                        text = "Кофеїн: $todayCaffeine/$maxLimit мг • Витрачено: ${totalSpent.toInt()} ₴",
+                        color = Color(0xFF9BA3B8),
+                        fontSize = 11.sp
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            tutorialStep = 0
+                            showTutorial = true
                         },
-                        valueRange = 40f..140f
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://energytop.app/privacy")).apply {
-                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                }
-                            )
-                        }) {
-                            Text(AppStrings.get(selectedLang, "privacy"), fontSize = 11.sp)
-                        }
-                        Button(
-                            onClick = {
-                                totalCans = 0
-                                todayCaffeine = 0
-                                nightCans = 0
-                                unlockedIds = emptySet()
-                                prefs.edit().clear().apply()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD90429))
-                        ) {
-                            Text(AppStrings.get(selectedLang, "delete"), fontSize = 11.sp)
-                        }
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Text("?", fontWeight = FontWeight.Bold)
+                    }
+                    FilledTonalIconButton(
+                        onClick = { showSettings = !showSettings },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Text("⚙️")
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(achievements) { ach ->
-                Box(
+            // Баннер-підказка після натискання "+ ВИПИТИ"
+            AnimatedVisibility(visible = toastMessage != null) {
+                Surface(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (ach.unlocked) Color(0xFF00FF94).copy(alpha = 0.14f) else Color(0xFF161922))
-                        .border(1.dp, if (ach.unlocked) Color(0xFF00FF94) else Color(0xFF262A36), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .clickable { toastMessage = null },
+                    color = Color(0xFF00FF94).copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
-                        text = "${ach.icon} ${ach.title} (${ach.current}/${ach.target})",
-                        color = if (ach.unlocked) Color(0xFF00FF94) else Color.Gray,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        text = toastMessage.orEmpty(),
+                        color = Color(0xFF00FF94),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            // Меню налаштувань
+            if (showSettings) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141720))
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Твоя вага: ${userWeight.toInt()} кг • Безпечний ліміт: ${(userWeight * 5.7f).toInt()} мг/день",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Slider(
+                            value = userWeight,
+                            onValueChange = {
+                                userWeight = it
+                                prefs.edit().putFloat("weight", it).apply()
+                            },
+                            valueRange = 40f..140f
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    totalCans = 0
+                                    todayCaffeine = 0
+                                    totalSpent = 0f
+                                    nightCans = 0
+                                    unlockedIds = emptySet()
+                                    prefs.edit().clear().putBoolean("tutorialDone", true).apply()
+                                    toastMessage = "Прогрес скинуто"
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD90429))
+                            ) {
+                                Text("Скинути прогрес", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Досягнення
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(achievements) { ach ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (ach.unlocked) Color(0xFF00FF94).copy(alpha = 0.14f) else Color(0xFF141720))
+                            .border(1.dp, if (ach.unlocked) Color(0xFF00FF94) else Color(0xFF252A38), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "${ach.icon} ${ach.title} (${ach.current}/${ach.target})",
+                            color = if (ach.unlocked) Color(0xFF00FF94) else Color.Gray,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Пошук (Non Stop, Monster, Cola, Pepsi...)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Пошук: Non Stop, Monster, Cola, Pepsi...", fontSize = 13.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Вкладки категорій (Усі / Енергетики / Газовані)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DrinkCategory.entries.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(cat.label, fontSize = 11.sp) }
+                    )
+                }
+            }
+
+            // Фільтр рідкості
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item {
+                    FilterChip(
+                        selected = selectedRarity == null,
+                        onClick = { selectedRarity = null },
+                        label = { Text("Усі рідкості (${allCans.size})", fontSize = 11.sp) }
+                    )
+                }
+                items(CanRarity.entries) { rarity ->
+                    FilterChip(
+                        selected = selectedRarity == rarity,
+                        onClick = { selectedRarity = if (selectedRarity == rarity) null else rarity },
+                        label = { Text(rarity.title, fontSize = 11.sp) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Сітка колекційних карток із кнопкою "+ ВИПИТИ" та унікальним треком
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(filteredCans, key = { it.id }) { can ->
+                    val isCollected = can.id in unlockedIds
+                    CanHoloCardV2(
+                        item = can,
+                        isCollected = isCollected,
+                        onOpenDetails = { selectedCanForModal = can },
+                        onDrinkClick = { drinkCan(can) }
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text(AppStrings.get(selectedLang, "search"), fontSize = 13.sp) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            item {
-                FilterChip(
-                    selected = selectedRarity == null,
-                    onClick = { selectedRarity = null },
-                    label = { Text("${AppStrings.get(selectedLang, "all")} (${allCans.size})") }
-                )
-            }
-            items(CanRarity.entries) { rarity ->
-                FilterChip(
-                    selected = selectedRarity == rarity,
-                    onClick = { selectedRarity = if (selectedRarity == rarity) null else rarity },
-                    label = { Text(rarity.title) }
-                )
+        // Модалка з детальною інформацією про банку
+        selectedCanForModal?.let { can ->
+            val rarity = can.parsedRarity()
+            val track = can.resolvedTrack()
+            Dialog(onDismissRequest = { selectedCanForModal = null }) {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141720)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(2.dp, rarity.borderColor, RoundedCornerShape(24.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "★ ${rarity.title.uppercase()} • +${rarity.xpBonus} XP",
+                            color = rarity.borderColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        AsyncImage(
+                            model = can.imageUrl,
+                            contentDescription = can.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(140.dp, 180.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = can.name,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "Бренд: ${can.brand} • ${(can.volumeLiters * 1000).toInt()} мл • Кофеїн: ${can.caffeineMg} мг • ~${can.defaultPrice.toInt()} ₴",
+                            color = Color.LightGray,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Button(
+                            onClick = {
+                                drinkCan(can)
+                                selectedCanForModal = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF94))
+                        ) {
+                            Text("⚡ ЗАРАХУВАТИ БАНКУ (+1)", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { openSpotifyTrack(context, track.query) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("🎧 ${track.title} — ${track.artist}", color = Color(0xFF1ED760), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(filteredCans, key = { it.id }) { can ->
-                val isCollected = can.id in unlockedIds
-                CanHoloCard(
-                    item = can,
-                    isCollected = isCollected,
-                    onDrink = {
-                        totalCans += 1
-                        todayCaffeine += can.caffeineMg
-                        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                        if (hour in 0..5) nightCans += 1
-                        val updatedSet = unlockedIds + can.id
-                        unlockedIds = updatedSet
-                        prefs.edit()
-                            .putInt("totalCans", totalCans)
-                            .putInt("todayCaffeine", todayCaffeine)
-                            .putInt("nightCans", nightCans)
-                            .putStringSet("unlockedIds", updatedSet)
-                            .apply()
-                    }
+        // Інтерактивний туторіал при першому вході (або по кнопці "?")
+        if (showTutorial) {
+            val steps = listOf(
+                Triple(
+                    "👋 Вітаємо в EnergyTop!",
+                    "Тут ти ведеш облік випитих енергетиків (Non Stop, Monster, Red Bull) та газованих напоїв (Coca-Cola, Pepsi, Fanta) і відкриваєш колекційні картки.",
+                    "Далі →"
+                ),
+                Triple(
+                    "⚡ Як додати випиту банку?",
+                    "Знайди свій напій через пошук або фільтри та натисни зелену кнопку «+ ВИПИТИ» прямо на картці. Твій ліміт кофеїну та витрати оновляться автоматично!",
+                    "Далі →"
+                ),
+                Triple(
+                    "🎧 Унікальний вайб кожної банки",
+                    "У кожної банки свій трек у Spotify: чим рідкісніша банка (Epic, Mythic, SECRET), тим атмосферніша та крутіша музика до неї прив'язана. Погнали!",
+                    "Почати! 🚀"
                 )
+            )
+            val currentStep = steps[tutorialStep.coerceIn(0, steps.lastIndex)]
+            Dialog(onDismissRequest = {}) {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF161924)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.5.dp, Color(0xFF00FF94), RoundedCornerShape(24.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Крок ${tutorialStep + 1} з ${steps.size}",
+                            color = Color(0xFF00FF94),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = currentStep.first,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = currentStep.second,
+                            color = Color.LightGray,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Button(
+                            onClick = {
+                                if (tutorialStep < steps.lastIndex) {
+                                    tutorialStep += 1
+                                } else {
+                                    prefs.edit().putBoolean("tutorialDone", true).apply()
+                                    showTutorial = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF94))
+                        ) {
+                            Text(currentStep.third, color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun CanHoloCard(
+fun CanHoloCardV2(
     item: EnergyCatalogItem,
     isCollected: Boolean,
-    onDrink: () -> Unit
+    onOpenDetails: () -> Unit,
+    onDrinkClick: () -> Unit
 ) {
     val context = LocalContext.current
     val rarity = item.parsedRarity()
+    val track = remember(item.id) { item.resolvedTrack() }
+
     val infiniteTransition = rememberInfiniteTransition(label = "cardAnim")
     val shineX by infiniteTransition.animateFloat(
         initialValue = -250f,
@@ -474,9 +872,9 @@ fun CanHoloCard(
     val holoBrush = Brush.linearGradient(
         colors = listOf(
             Color.Transparent,
-            rarity.borderColor.copy(alpha = 0.25f),
-            Color.White.copy(alpha = 0.30f),
-            rarity.borderColor.copy(alpha = 0.25f),
+            rarity.borderColor.copy(alpha = 0.24f),
+            Color.White.copy(alpha = 0.28f),
+            rarity.borderColor.copy(alpha = 0.24f),
             Color.Transparent
         ),
         start = Offset(shineX, 0f),
@@ -497,9 +895,9 @@ fun CanHoloCard(
                 color = if (isCollected) Color(0xFF00FF94) else rarity.borderColor,
                 shape = RoundedCornerShape(20.dp)
             )
-            .clickable { onDrink() },
+            .clickable { onOpenDetails() },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF14161E))
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF141720))
     ) {
         Box(
             modifier = Modifier
@@ -522,23 +920,24 @@ fun CanHoloCard(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "+${rarity.xpBonus} XP",
-                        color = Color.Gray,
-                        fontSize = 10.sp
+                        text = "${item.defaultPrice.toInt()} ₴",
+                        color = Color(0xFFFFD166),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Box(
                     modifier = Modifier
-                        .size(100.dp, 130.dp)
+                        .size(94.dp, 120.dp)
                         .graphicsLayer { translationY = floatY },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(84.dp)
+                            .size(80.dp)
                             .clip(CircleShape)
                             .background(Brush.radialGradient(listOf(rarity.glowColor, Color.Transparent)))
                     )
@@ -550,7 +949,7 @@ fun CanHoloCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
                     text = item.name,
@@ -569,15 +968,36 @@ fun CanHoloCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
+                // Чітка кнопка "+ ВИПИТИ"
+                Button(
+                    onClick = onDrinkClick,
+                    contentPadding = PaddingValues(vertical = 0.dp, horizontal = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(30.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF94))
+                ) {
+                    Text(
+                        text = "+ ВИПИТИ",
+                        color = Color.Black,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(5.dp))
+
+                // Унікальний трек для цієї банки
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { openSpotifyTrack(context, item.spotifySearchQuery) },
+                        .clickable { openSpotifyTrack(context, track.query) },
                     color = Color(0xFF1DB954).copy(alpha = 0.18f)
                 ) {
                     Text(
-                        text = "🎧 ${item.vibeTrackTitle}",
+                        text = "🎧 ${track.title}",
                         color = Color(0xFF1ED760),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
