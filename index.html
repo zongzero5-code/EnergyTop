@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENERGYTOP — Caffeine Telemetry &amp; Index</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #030303;
+      --surface: #0b0b0d;
+      --surface-2: #121216;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f3f4f6;
+      --muted: #8b8f98;
+      --accent: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 35%, #15151a 0%, var(--bg) 68%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Top Nav */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 36px;
+      background: linear-gradient(to bottom, rgba(3, 3, 3, 0.88), rgba(3, 3, 3, 0));
+      pointer-events: none;
+    }
+
+    header * {
+      pointer-events: auto;
+    }
+
+    .brand {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    nav {
+      display: flex;
+      gap: 28px;
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      transition: color 0.2s ease;
+    }
+
+    nav a:hover {
+      color: var(--text);
+    }
+
+    /* Hero Stage */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr minmax(280px, 460px) 1fr;
+      align-items: center;
+      padding: 96px 36px 48px;
+      gap: 24px;
+    }
+
+    .ghost-word {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(4.2rem, 15vw, 14rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.032);
+      user-select: none;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 1;
+    }
+
+    .hero-left {
+      position: relative;
+      z-index: 3;
+      max-width: 340px;
+      justify-self: start;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .hero-left h1 {
+      font-size: clamp(2rem, 3.6vw, 3.1rem);
+      line-height: 1.05;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+
+    .hero-left p {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+      margin-bottom: 26px;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      backdrop-filter: blur(8px);
+      transition: all 0.22s ease;
+    }
+
+    .btn-download:hover {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+      transform: translateY(-1px);
+    }
+
+    .stage-wrap {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: min(68vh, 600px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #can-canvas {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #can-canvas:active {
+      cursor: grabbing;
+    }
+
+    .hero-right {
+      position: relative;
+      z-index: 3;
+      justify-self: end;
+      text-align: right;
+      max-width: 260px;
+    }
+
+    .spec-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 28px;
+    }
+
+    .spec-name {
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .cycle-controls {
+      display: inline-flex;
+      gap: 10px;
+    }
+
+    .cycle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .cycle-btn:hover {
+      border-color: rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Sections */
+    section {
+      position: relative;
+      z-index: 2;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 88px 36px;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 36px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.5rem, 2.8vw, 2.2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .card-tag {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .card h3 {
+      font-size: 17px;
+      margin-bottom: 10px;
+    }
+
+    .card p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+
+    .catalog-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .catalog-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 22px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      gap: 16px;
+    }
+
+    .catalog-item strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .catalog-item span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .caffeine-val {
+      font-size: 13px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 900px) {
+      header {
+        padding: 18px 20px;
+      }
+
+      nav {
+        gap: 16px;
+      }
+
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 88px 20px 40px;
+        text-align: center;
+      }
+
+      .hero-left {
+        justify-self: center;
+        max-width: 520px;
+      }
+
+      .stage-wrap {
+        height: 390px;
+      }
+
+      .hero-right {
+        justify-self: center;
+        text-align: center;
+      }
+
+      section {
+        padding: 64px 20px;
+      }
+
+      .grid-3,
+      .catalog-list {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="#top" class="brand">ENERGYTOP</a>
+    <nav>
+      <a href="#telemetry">Телеметрія</a>
+      <a href="#index">Каталог</a>
+      <a href="#install">Встановлення</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" style="border-top: none; max-width: none; margin: 0;">
+      <div class="ghost-word">ENERGYTOP</div>
+
+      <div class="hero-left">
+        <div class="eyebrow mono">ANDROID CLIENT // BUILD</div>
+        <h1>Облік кофеїну та каталогу банок.</h1>
+        <p>
+          Мінімалістичний трекер споживання енергетиків: фіксує дозу кофеїну,
+          оцінює залишкове навантаження та веде власний журнал смаків без зайвого шуму.
+        </p>
+        <!-- Посилання зашите в константі RELEASE_APK_URL у скрипті нижче -->
+        <a id="apk-download-btn" href="#" download class="btn-download">
+          <span>Завантажити APK</span>
+          <span class="mono">↓</span>
+        </a>
+      </div>
+
+      <div class="stage-wrap">
+        <canvas id="can-canvas"></canvas>
+      </div>
+
+      <div class="hero-right">
+        <div class="spec-name" id="active-model-title">NOIR CORE // 01</div>
+        <div class="spec-meta mono" id="active-model-spec">
+          CAFFEINE: 160 MG<br />
+          VOLUME: 500 ML<br />
+          HALF-LIFE: ~5.5 H
+        </div>
+        <div class="cycle-controls">
+          <button type="button" class="cycle-btn" id="prev-can" aria-label="Попередня банка">←</button>
+          <button type="button" class="cycle-btn" id="next-can" aria-label="Наступна банка">→</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="telemetry">
+      <div class="section-head">
+        <h2>Функціонал клієнта</h2>
+        <span class="mono" style="color: var(--muted); font-size: 12px;">LOCAL-FIRST ARCHITECTURE</span>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-tag mono">01 / DOSE TRACKER</div>
+          <h3>Контроль кофеїну</h3>
+          <p>
+            Швидке додавання порцій із перерахунком добового навантаження та приблизним
+            виведенням кофеїну з організму.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag mono">02 / PERSONAL LOG</div>
+          <h3>Історія та оцінки</h3>
+          <p>
+            Локальна база записів з нотатками щодо смаку, солодкості та реакції після вживання
+            без прив'язки до зовнішніх сервісів.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag mono">03 / SPEND LEDGER</div>
+          <h3>Облік витрат</h3>
+          <p>
+            Фіксація ціни кожної банки для підрахунку місячних витрат і порівняння позицій
+            між точками продажу.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="index">
+      <div class="section-head">
+        <h2>Еталонні позиції в базі</h2>
+        <span class="mono" style="color: var(--muted); font-size: 12px;">SAMPLE TELEMETRY</span>
+      </div>
+      <div class="catalog-list">
+        <div class="catalog-item">
+          <div>
+            <strong>Non Stop // Military &amp; S.T.A.L.K.E.R.</strong>
+            <span>Лінійка профілів для швидкого логування банок</span>
+          </div>
+          <div class="caffeine-val mono">~150–160 mg</div>
+        </div>
+        <div class="catalog-item">
+          <div>
+            <strong>Monster // Nitro &amp; Ultra Series</strong>
+            <span>Картки з об'ємом, вмістом цукру та кофеїну</span>
+          </div>
+          <div class="caffeine-val mono">150–160 mg</div>
+        </div>
+        <div class="catalog-item">
+          <div>
+            <strong>HELL // Classic &amp; Special Editions</strong>
+            <span>Стандартні 250 мл профілі для точного підрахунку</span>
+          </div>
+          <div class="caffeine-val mono">80 mg</div>
+        </div>
+        <div class="catalog-item">
+          <div>
+            <strong>Custom Entry</strong>
+            <span>Ручне введення міліграмів кофеїну та об'єму під будь-який напій</span>
+          </div>
+          <div class="caffeine-val mono">CUSTOM</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="section-head">
+        <h2>Встановлення на Android</h2>
+        <span class="mono" style="color: var(--muted); font-size: 12px;">DIRECT APK</span>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-tag mono">STEP 01</div>
+          <h3>Завантажте файл</h3>
+          <p>Натисніть кнопку «Завантажити APK» на головному екрані та дочекайтесь завершення завантаження.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag mono">STEP 02</div>
+          <h3>Дозвольте встановлення</h3>
+          <p>У налаштуваннях браузера або файлового менеджера дозвольте встановлення з цього джерела.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag mono">STEP 03</div>
+          <h3>Запустіть EnergyTop</h3>
+          <p>Відкрийте встановлений додаток і почніть вести облік споживання та записів.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="mono">ENERGYTOP // GITHUB PAGES</span>
+    <span>Інформаційний трекер. Не є медичною рекомендацією.</span>
+  </footer>
+
+  <script>
+    // ЖОРСТКО ЗАШИТЕ ПОСИЛАННЯ НА APK (не змінюється з інтерфейсу сайту)
+    const RELEASE_APK_URL = "https://github.com/USERNAME/EnergyTop/releases/latest/download/app-release.apk";
+
+    const downloadBtn = document.getElementById("apk-download-btn");
+    downloadBtn.setAttribute("href", RELEASE_APK_URL);
+
+    // Студійні профілі 3D-банок у стилі NOIRCHARGE
+    const CAN_PRESETS = [
+      {
+        title: "NOIR CORE // 01",
+        spec: "CAFFEINE: 160 MG\nVOLUME: 500 ML\nHALF-LIFE: ~5.5 H",
+        bodyColor: 0x141518,
+        accentHex: "#d4d4d8",
+        bandHex: "#27272a",
+        streamColor: 0xcbd5e1
+      },
+      {
+        title: "CARBON PULSE // 02",
+        spec: "CAFFEINE: 150 MG\nVOLUME: 500 ML\nHALF-LIFE: ~5.5 H",
+        bodyColor: 0x101318,
+        accentHex: "#93c5fd",
+        bandHex: "#1e293b",
+        streamColor: 0x94a3b8
+      },
+      {
+        title: "TITANIUM DRY // 03",
+        spec: "CAFFEINE: 80 MG\nVOLUME: 250 ML\nHALF-LIFE: ~5.5 H",
+        bodyColor: 0x171412,
+        accentHex: "#fdba74",
+        bandHex: "#292524",
+        streamColor: 0xd6d3d1
+      }
+    ];
+
+    let activeIndex = 0;
+
+    function createLabelTexture(preset) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#09090b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Тонка індустріальна сітка та рамка
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 2;
+      for (let x = 64; x < canvas.width; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+
+      // Центральна смуга
+      ctx.fillStyle = preset.bandHex;
+      ctx.fillRect(0, 390, canvas.width, 244);
+
+      ctx.fillStyle = preset.accentHex;
+      ctx.font = "700 68px 'Space Grotesk', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ENERGYTOP", canvas.width / 2, 495);
+
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.font = "500 28px 'JetBrains Mono', monospace";
+      ctx.fillText(preset.title, canvas.width / 2, 555);
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    // Three.js сцена
+    const canvasEl = document.getElementById("can-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    camera.position.set(0, 0.25, 6.2);
+
+    // Освітлення
+    const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambient);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
+    keyLight.position.set(3.5, 4.5, 4);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xa5b4fc, 0.85);
+    rimLight.position.set(-4, -2, -3);
+    scene.add(rimLight);
+
+    const canGroup = new THREE.Group();
+    scene.add(canGroup);
+
+    // Корпус банки
+    const bodyGeo = new THREE.CylinderGeometry(1.05, 1.05, 2.9, 64, 1, true);
+    const labelTex = createLabelTexture(CAN_PRESETS[0]);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      map: labelTex,
+      metalness: 0.72,
+      roughness: 0.28
+    });
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    canGroup.add(bodyMesh);
+
+    // Верхня та нижня кришки
+    const capGeo = new THREE.CylinderGeometry(1.05, 1.05, 0.08, 64);
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0xd4d4d8,
+      metalness: 0.9,
+      roughness: 0.2
+    });
+    const topCap = new THREE.Mesh(capGeo, capMat);
+    topCap.position.y = 1.47;
+    canGroup.add(topCap);
+
+    const bottomCap = new THREE.Mesh(capGeo, capMat);
+    bottomCap.position.y = -1.47;
+    canGroup.add(bottomCap);
+
+    // Спіральний потік рідини навколо банки
+    const points = [];
+    const turns = 2.2;
+    const totalPts = 140;
+    for (let i = 0; i <= totalPts; i++) {
+      const t = i / totalPts;
+      const angle = t * Math.PI * 2 * turns;
+      const radius = 1.38 + Math.sin(t * Math.PI * 3) * 0.14;
+      const y = (t - 0.5) * 3.1;
+      points.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    const streamGeo = new THREE.TubeGeometry(curve, 160, 0.022, 12, false);
+    const streamMat = new THREE.MeshStandardMaterial({
+      color: CAN_PRESETS[0].streamColor,
+      metalness: 0.3,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.78
+    });
+    const streamMesh = new THREE.Mesh(streamGeo, streamMat);
+    canGroup.add(streamMesh);
+
+    // Краплі навколо
+    const dropGeo = new THREE.SphereGeometry(0.035, 12, 12);
+    const dropMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.1,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.8
+    });
+    const drops = [];
+    for (let i = 0; i < 24; i++) {
+      const d = new THREE.Mesh(dropGeo, dropMat);
+      const a = (i / 24) * Math.PI * 2;
+      const r = 1.45 + (i % 4) * 0.14;
+      d.position.set(Math.cos(a) * r, ((i % 7) - 3) * 0.42, Math.sin(a) * r);
+      canGroup.add(d);
+      drops.push({ mesh: d, baseAngle: a, radius: r, speed: 0.5 + (i % 5) * 0.12 });
+    }
+
+    // Управління перетягуванням
+    let isDragging = false;
+    let prevX = 0;
+    let prevY = 0;
+    let targetRotY = -0.35;
+    let targetRotX = 0.08;
+
+    canvasEl.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    window.addEventListener("pointerup", () => {
+      isDragging = false;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      targetRotY += dx * 0.008;
+      targetRotX = Math.max(-0.5, Math.min(0.5, targetRotX + dy * 0.005));
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    function applyPreset(index) {
+      activeIndex = (index + CAN_PRESETS.length) % CAN_PRESETS.length;
+      const p = CAN_PRESETS[activeIndex];
+      document.getElementById("active-model-title").textContent = p.title;
+      document.getElementById("active-model-spec").innerHTML = p.spec.replace(/\n/g, "<br />");
+      bodyMat.map = createLabelTexture(p);
+      bodyMat.needsUpdate = true;
+      streamMat.color.setHex(p.streamColor);
+    }
+
+    document.getElementById("prev-can").addEventListener("click", () => applyPreset(activeIndex - 1));
+    document.getElementById("next-can").addEventListener("click", () => applyPreset(activeIndex + 1));
+
+    function resize() {
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      renderer.setSize(rect.width, rect.height, false);
+      camera.aspect = rect.width / rect.height;
+      camera.updateProjectionMatrix();
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (!isDragging) {
+        targetRotY += 0.003;
+      }
+
+      canGroup.rotation.y += (targetRotY - canGroup.rotation.y) * 0.08;
+      canGroup.rotation.x += (targetRotX - canGroup.rotation.x) * 0.08;
+      canGroup.position.y = Math.sin(t * 1.5) * 0.08;
+      streamMesh.rotation.y = -t * 0.45;
+
+      for (const item of drops) {
+        const currentA = item.baseAngle + t * item.speed;
+        item.mesh.position.x = Math.cos(currentA) * item.radius;
+        item.mesh.position.z = Math.sin(currentA) * item.radius;
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+                                              </html>
