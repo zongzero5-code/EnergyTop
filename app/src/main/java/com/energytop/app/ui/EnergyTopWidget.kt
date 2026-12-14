@@ -4,11 +4,13 @@ import android.content.Context
 import android.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -40,75 +42,195 @@ import com.energytop.app.data.EnergyRepository
 private val KEY_CANS = intPreferencesKey("energytop_cans")
 private val KEY_CAFFEINE = intPreferencesKey("energytop_caffeine")
 private val KEY_TOP_DRINK = stringPreferencesKey("energytop_top_drink")
+private val KEY_TOP_ID = intPreferencesKey("energytop_top_id")
 
 private val DrinkIdKey = ActionParameters.Key<Int>("drink_id")
 
-class EnergyTopWidget : GlanceAppWidget() {
+private val BgDark = ColorProvider(Color.parseColor("#0A0D16"))
+private val CardDark = ColorProvider(Color.parseColor("#131929"))
+private val CyanAccent = ColorProvider(Color.parseColor("#00F5D4"))
+private val PinkAccent = ColorProvider(Color.parseColor("#FF2A85"))
+private val TextBright = ColorProvider(Color.parseColor("#F5F8FF"))
+private val TextDim = ColorProvider(Color.parseColor("#94A0BE"))
+private val DarkInk = ColorProvider(Color.parseColor("#041016"))
+
+private data class WidgetSnapshot(
+    val cans: Int,
+    val caffeine: Int,
+    val topDrinkName: String,
+    val topDrinkId: Int
+)
+
+private fun readSnapshot(prefs: Preferences?): WidgetSnapshot {
+    val fallbackName = "Red Bull Pink Edition"
+    val fallbackId = 1
+    return WidgetSnapshot(
+        cans = prefs?.get(KEY_CANS) ?: 0,
+        caffeine = prefs?.get(KEY_CAFFEINE) ?: 0,
+        topDrinkName = prefs?.get(KEY_TOP_DRINK) ?: fallbackName,
+        topDrinkId = prefs?.get(KEY_TOP_ID) ?: fallbackId
+    )
+}
+
+class EnergyTopMiniWidget : GlanceAppWidget() {
 
     override val stateDefinition = PreferencesGlanceStateDefinition
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val repository = EnergyRepository()
-        val defaultTop = repository.getAllDrinks().maxByOrNull { it.ratingScore }
-
         provideContent {
-            val prefs = currentState<Preferences>()
-            val cans = prefs[KEY_CANS] ?: 0
-            val caffeine = prefs[KEY_CAFFEINE] ?: 0
-            val topDrinkName = prefs[KEY_TOP_DRINK] ?: (defaultTop?.name ?: "Red Bull Pink Edition")
-            val topDrinkId = defaultTop?.id ?: 1
-
-            EnergyTopWidgetContent(
-                topDrinkName = topDrinkName,
-                cansCount = cans,
-                caffeineMg = caffeine,
-                onAddTopDrink = actionRunCallback<AddDrinkWidgetAction>(
-                    parameters = actionParametersOf(DrinkIdKey to topDrinkId)
-                ),
-                onResetPack = actionRunCallback<ResetWidgetPackAction>()
+            val prefs = runCatching { currentState<Preferences>() }.getOrNull()
+            val snap = readSnapshot(prefs)
+            val addAction = actionRunCallback<AddDrinkWidgetAction>(
+                parameters = actionParametersOf(DrinkIdKey to snap.topDrinkId)
+            )
+            MiniWidgetContent(
+                cans = snap.cans,
+                caffeine = snap.caffeine,
+                onAddClick = addAction
             )
         }
     }
 }
 
+class EnergyTopFullWidget : GlanceAppWidget() {
+
+    override val stateDefinition = PreferencesGlanceStateDefinition
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        provideContent {
+            val prefs = runCatching { currentState<Preferences>() }.getOrNull()
+            val snap = readSnapshot(prefs)
+            val size = LocalSize.current
+            val compactMode = size.height < 110.dp
+
+            val addAction = actionRunCallback<AddDrinkWidgetAction>(
+                parameters = actionParametersOf(DrinkIdKey to snap.topDrinkId)
+            )
+            val resetAction = actionRunCallback<ResetWidgetPackAction>()
+
+            if (compactMode) {
+                MiniWidgetContent(
+                    cans = snap.cans,
+                    caffeine = snap.caffeine,
+                    onAddClick = addAction
+                )
+            } else {
+                FullWidgetContent(
+                    snapshot = snap,
+                    onAddClick = addAction,
+                    onResetClick = resetAction
+                )
+            }
+        }
+    }
+}
+
 @Composable
-private fun EnergyTopWidgetContent(
-    topDrinkName: String,
-    cansCount: Int,
-    caffeineMg: Int,
-    onAddTopDrink: Action,
-    onResetPack: Action
+private fun MiniWidgetContent(
+    cans: Int,
+    caffeine: Int,
+    onAddClick: Action
+) {
+    Row(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(BgDark)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.Vertical.CenterVertically
+    ) {
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Text(
+                text = "ENERGYTOP",
+                style = TextStyle(
+                    color = CyanAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = "$cans бан. • $caffeine мг",
+                style = TextStyle(
+                    color = TextBright,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+        Spacer(modifier = GlanceModifier.width(10.dp))
+        Text(
+            text = "+1",
+            modifier = GlanceModifier
+                .background(CyanAccent)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .clickable(onAddClick),
+            style = TextStyle(
+                color = DarkInk,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        )
+    }
+}
+
+@Composable
+private fun FullWidgetContent(
+    snapshot: WidgetSnapshot,
+    onAddClick: Action,
+    onResetClick: Action
 ) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(ColorProvider(Color.parseColor("#0E1320")))
+            .background(BgDark)
             .padding(14.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
-        Text(
-            text = "ENERGYTOP • ВІДЖЕТ",
-            style = TextStyle(
-                color = ColorProvider(Color.parseColor("#00F5D4")),
-                fontWeight = FontWeight.Bold
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Vertical.CenterVertically
+        ) {
+            Text(
+                text = "ENERGYTOP",
+                modifier = GlanceModifier.defaultWeight(),
+                style = TextStyle(
+                    color = CyanAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             )
-        )
-        Spacer(modifier = GlanceModifier.height(4.dp))
-        Text(
-            text = "Топ: $topDrinkName",
-            style = TextStyle(
-                color = ColorProvider(Color.parseColor("#F3F6FF")),
-                fontWeight = FontWeight.Bold
+            Text(
+                text = "${snapshot.caffeine} мг",
+                style = TextStyle(
+                    color = PinkAccent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
             )
-        )
+        }
+
         Spacer(modifier = GlanceModifier.height(6.dp))
+
         Text(
-            text = "Банок: $cansCount  •  Кофеїн: $caffeineMg мг",
+            text = snapshot.topDrinkName,
             style = TextStyle(
-                color = ColorProvider(Color.parseColor("#8B95B2"))
+                color = TextBright,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
             )
         )
+
+        Spacer(modifier = GlanceModifier.height(2.dp))
+
+        Text(
+            text = "У паку зараз: ${snapshot.cans} банок",
+            style = TextStyle(
+                color = TextDim,
+                fontSize = 12.sp
+            )
+        )
+
         Spacer(modifier = GlanceModifier.height(10.dp))
+
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.Vertical.CenterVertically
@@ -116,11 +238,12 @@ private fun EnergyTopWidgetContent(
             Text(
                 text = "+1 У ПАК",
                 modifier = GlanceModifier
-                    .background(ColorProvider(Color.parseColor("#00F5D4")))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .clickable(onAddTopDrink),
+                    .background(CyanAccent)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .clickable(onAddClick),
                 style = TextStyle(
-                    color = ColorProvider(Color.parseColor("#041016")),
+                    color = DarkInk,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
             )
@@ -128,11 +251,13 @@ private fun EnergyTopWidgetContent(
             Text(
                 text = "Скинути",
                 modifier = GlanceModifier
-                    .background(ColorProvider(Color.parseColor("#151C2E")))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .clickable(onResetPack),
+                    .background(CardDark)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .clickable(onResetClick),
                 style = TextStyle(
-                    color = ColorProvider(Color.parseColor("#F3F6FF"))
+                    color = TextBright,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             )
         }
@@ -145,21 +270,25 @@ class AddDrinkWidgetAction : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters
     ) {
-        val repository = EnergyRepository()
-        val drinkId = parameters[DrinkIdKey]
-        val drink = repository.getAllDrinks().firstOrNull { it.id == drinkId }
-            ?: repository.getAllDrinks().first()
+        val drinks = runCatching { EnergyRepository().getAllDrinks() }.getOrDefault(emptyList())
+        val requestedId = parameters[DrinkIdKey]
+        val drink = drinks.firstOrNull { it.id == requestedId } ?: drinks.firstOrNull()
+        val addCaffeine = drink?.caffeineMg ?: 80
+        val drinkName = drink?.name ?: "Red Bull Pink Edition"
+        val drinkId = drink?.id ?: 1
 
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val nextCans = (prefs[KEY_CANS] ?: 0) + 1
-            val nextCaffeine = (prefs[KEY_CAFFEINE] ?: 0) + drink.caffeineMg
+            val currentCans = prefs[KEY_CANS] ?: 0
+            val currentCaffeine = prefs[KEY_CAFFEINE] ?: 0
             prefs.toMutablePreferences().apply {
-                this[KEY_CANS] = nextCans
-                this[KEY_CAFFEINE] = nextCaffeine
-                this[KEY_TOP_DRINK] = drink.name
+                this[KEY_CANS] = currentCans + 1
+                this[KEY_CAFFEINE] = currentCaffeine + addCaffeine
+                this[KEY_TOP_DRINK] = drinkName
+                this[KEY_TOP_ID] = drinkId
             }
         }
-        EnergyTopWidget().update(context, glanceId)
+        EnergyTopMiniWidget().update(context, glanceId)
+        EnergyTopFullWidget().update(context, glanceId)
     }
 }
 
@@ -175,10 +304,15 @@ class ResetWidgetPackAction : ActionCallback {
                 this[KEY_CAFFEINE] = 0
             }
         }
-        EnergyTopWidget().update(context, glanceId)
+        EnergyTopMiniWidget().update(context, glanceId)
+        EnergyTopFullWidget().update(context, glanceId)
     }
 }
 
-class EnergyTopWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = EnergyTopWidget()
+class EnergyTopMiniWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = EnergyTopMiniWidget()
+}
+
+class EnergyTopFullWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = EnergyTopFullWidget()
 }
