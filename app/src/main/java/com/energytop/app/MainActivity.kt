@@ -649,7 +649,7 @@ fun EnergyTopPermissionsApp(activity: Activity) {
 
                                 if (busy) {
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    Row(verticalAlignment = Modifier.CenterVertically) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(if (lang == "EN") "Checking photo..." else "Перевірка фото...", fontSize = 13.sp)
