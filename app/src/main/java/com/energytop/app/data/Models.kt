@@ -1,32 +1,24 @@
 package com.energytop.app.data
 
-import androidx.room.Entity
-import androidx.room.Index
-import androidx.room.PrimaryKey
+enum class EnergyCategory(val label: String) {
+    ALL("Усі"),
+    CITRUS("Цитрус"),
+    BERRY("Ягоди / Манго"),
+    ZERO("Zero Sugar")
+}
 
-/** Напій з каталогу (штрихкод = унікальний ключ). */
-@Entity(tableName = "drinks", indices = [Index("name")])
-data class Drink(
-    @PrimaryKey val barcode: String,
+data class EnergyDrink(
+    val id: Int,
     val name: String,
-    val brand: String,
-    val imageUrl: String?,
-    val addedAt: Long
+    val category: EnergyCategory,
+    val priceUah: Int,
+    val caffeineMg: Int,
+    val volumeMl: Int,
+    val description: String,
+    val ratingScore: Int = 0
 )
 
-/** Один зарахований скан банки. */
-@Entity(tableName = "scans", indices = [Index("barcode"), Index("ts")])
-data class ScanLog(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val barcode: String,
-    val ts: Long
-)
-
-/** Рядок топу напоїв за період. */
-data class DrinkCount(
-    val barcode: String,
-    val name: String,
-    val brand: String,
-    val imageUrl: String?,
-    val cnt: Int
+data class PackItem(
+    val drink: EnergyDrink,
+    val quantity: Int = 1
 )
