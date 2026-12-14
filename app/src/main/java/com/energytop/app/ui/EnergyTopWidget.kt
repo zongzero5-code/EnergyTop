@@ -1,4 +1,4 @@
-package com.energytop.app.widget
+package com.energytop.app.ui
 
 import android.content.Context
 import android.graphics.Color
